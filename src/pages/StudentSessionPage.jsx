@@ -266,6 +266,7 @@ export default function StudentSessionPage() {
               <QuestionPanel
                 question={game.question}
                 phase={game.gameState}
+                isPaused={isPaused}
                 remainingMs={remainingMs}
                 selectedOptionId={selectedOptionId}
                 answer={game.yourAnswer}
@@ -275,6 +276,7 @@ export default function StudentSessionPage() {
                 answeredCount={game.questionProgress?.answeredCount || 0}
                 participant={participant}
                 you={game.you}
+                questionProgress={game.questionProgress}
               />
             )}
 

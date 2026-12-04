@@ -6,13 +6,16 @@ import {
   BarChart3,
   Check,
   ClipboardCheck,
+  Clock3,
   Copy,
+  Eye,
   Flag,
   Lock,
   Pause,
   Play,
   Settings2,
   SkipForward,
+  Square,
   Sparkles,
   Timer,
   Trophy,
@@ -21,6 +24,7 @@ import {
   Users,
   Wifi,
   WifiOff,
+  Zap,
 } from "lucide-react";
 
 import { useAuth } from "../store/auth.store.jsx";
@@ -94,6 +98,7 @@ export default function SessionDetailPage() {
   const live = useSessionLive(sessionId);
 
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandDraft, setCommandDraft] = useState(null);
@@ -119,13 +124,7 @@ export default function SessionDetailPage() {
     ? `${window.location.origin}/join/${session.joinCode}`
     : "";
 
-  const countsByOption = useMemo(() => {
-    const map = new Map();
-    for (const item of game?.answerCounts || []) {
-      map.set(item.optionId, item.count);
-    }
-    return map;
-  }, [game?.answerCounts]);
+  const ANSWER_COLORS = ["purple", "blue", "orange", "pink", "cyan", "lime"];
 
   const participants = session?.participants || [];
   const leaderboard = game?.leaderboard || [];
@@ -134,6 +133,21 @@ export default function SessionDetailPage() {
   const isFinished = session?.status === "FINISHED";
   const isPaused = session?.status === "PAUSED";
   const isLive = session?.status === "LIVE";
+  const isCountdown = session?.status === "LIVE" && session?.gameState === "COUNTDOWN";
+
+  const countdownSec = Math.ceil(Math.max(0, remainingMs ?? 0) / 1000);
+
+  const totalQuestions = session?.questionProgress?.total || session?.totalQuestions || 0;
+
+  const currentQuestionIndex = Math.max(
+    0,
+    (session?.questionProgress?.current || 1) - 1
+  );
+
+  const totalMs = (question?.timeLimitSec ?? 0) * 1000;
+  const safeRemaining = Math.max(0, remainingMs ?? 0);
+  const timeLeftSec = Math.ceil(safeRemaining / 1000);
+  const progress = totalMs > 0 ? Math.min(1, Math.max(0, safeRemaining / totalMs)) : 0;
 
   const handleCopy = async () => {
     if (!joinUrl) return;
@@ -142,6 +156,18 @@ export default function SessionDetailPage() {
       await navigator.clipboard.writeText(joinUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard can be unavailable; the code is still visible.
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!session?.joinCode) return;
+
+    try {
+      await navigator.clipboard.writeText(session.joinCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
     } catch {
       // Clipboard can be unavailable; the code is still visible.
     }
@@ -219,7 +245,7 @@ export default function SessionDetailPage() {
   }
 
   return (
-    <div className="page session-live-page">
+    <div className="page">
       <header className="card page-heading">
         <div>
           <span className="page-eyebrow">
@@ -242,6 +268,21 @@ export default function SessionDetailPage() {
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
             {connectionLabel(connection)}
           </span>
+          <span
+            className="chip session-code"
+            onClick={handleCopyCode}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleCopyCode();
+              }
+            }}
+          >
+            <small>{copiedCode ? "تم النسخ" : "كود"}</small>
+            <b dir="ltr">{session.joinCode}</b>
+          </span>
           <button
             type="button"
             className="button button-primary turquoise"
@@ -258,6 +299,42 @@ export default function SessionDetailPage() {
             >
               <BarChart3 size={16} /> تقرير الجلسة
             </button>
+          )}
+          {!isFinished && (
+            <>
+              {confirmFinish ? (
+                <span className="session-confirm-finish">
+                  <span>متأكد إنك عايز تنهي الجلسة؟</span>
+                  <button
+                    type="button"
+                    className="button button-primary red"
+                    onClick={async () => {
+                      await live.finish();
+                      setConfirmFinish(false);
+                    }}
+                    disabled={busyAction === "finish" || !connected}
+                  >
+                    <Flag size={15} /> أنهِ الجلسة
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-primary ghost"
+                    onClick={() => setConfirmFinish(false)}
+                  >
+                    إلغاء
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-primary red"
+                  onClick={() => setConfirmFinish(true)}
+                  disabled={busyAction === "finish" || !connected}
+                >
+                  <Flag size={16} /> إنهاء الجلسة
+                </button>
+              )}
+            </>
           )}
         </div>
       </header>
@@ -278,483 +355,484 @@ export default function SessionDetailPage() {
         </p>
       )}
 
-      <main className="session-live-layout">
-        <section className="card stack-card session-live-main">
-          {isLobby && (
-            <div className="join-code-card">
-              <span className="card-eyebrow">كود الانضمام</span>
-              <strong className="join-code-value" dir="ltr">
-                {session.joinCode}
-              </strong>
-              <p className="card-description">
-                الطلاب يفتحوا لينك الجلسة أو يدخلوا الكود من صفحة الانضمام.
-              </p>
-              <div className="join-code-actions">
-                {canControl && (
-                  <button
-                    type="button"
-                    className="button button-primary white"
-                    onClick={() => live.setJoinOpen(!session.joinOpen)}
-                    disabled={busyAction === "joinLock" || !connected}
-                  >
-                    {session.joinOpen ? <Lock size={15} /> : <Unlock size={15} />}
-                    {session.joinOpen ? "اقفل الانضمام" : "افتح الانضمام"}
-                  </button>
-                )}
-                <span className={`status-badge ${session.joinOpen ? "session-status-live" : "session-status-paused"}`}>
-                  {session.joinOpen ? "الانضمام مفتوح" : "الانضمام مقفول"}
-                </span>
-                <span className="status-badge status-badge-inactive">
-                  <Users className="me-1" size={11} />
-                  {participants.length} طالب
-                </span>
-              </div>
-            </div>
-          )}
-
-          {!isLobby && !isFinished && (
-            <div className="session-phase-head">
-              <div>
-                <span className="card-eyebrow">المرحلة الحالية</span>
-                <h2 className="session-phase-label">
-                  {GAME_STATE_LABELS[session.gameState] || session.gameState}
-                </h2>
-                <span className="text-muted">
-                  سؤال {(session.questionProgress?.current || 0)} من{" "}
-                  {session.questionProgress?.total || session.totalQuestions || 0}
-                </span>
-              </div>
-              <span className="session-timer-chip">
-                <Timer size={16} />
-                {isPaused ? "متوقف" : formatRemaining(remainingMs)}
-              </span>
-            </div>
-          )}
-
-          {question && !isFinished && (
-            <div className="session-question">
-              <h3 className="session-question-text">{question.text}</h3>
-              <div className="session-options">
-                {question.options.map((option, index) => {
-                  const count = countsByOption.get(option.id) || 0;
-                  const correct = option.isCorrect === true;
-
-                  return (
-                    <div
-                      key={option.id}
-                      className={`session-option${correct ? " is-correct" : ""}`}
-                    >
-                      <span className="session-option-index">
-                        {String.fromCharCode(65 + index)}
-                      </span>
-                      <span className="session-option-text">{option.text}</span>
-                      {correct && <Check size={16} />}
-                      {(session.gameState === "QUESTION" ||
-                        session.gameState === "REVEAL") && (
-                        <span className="session-option-count">{count}</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="session-question-meta">
-                <span className="status-badge status-badge-inactive">
-                  {question.points} نقطة
-                </span>
-                <span className="status-badge status-badge-inactive">
-                  <Timer className="me-1" size={11} />
-                  {question.timeLimitSec} ثانية
-                </span>
-                <span className="status-badge status-badge-inactive">
-                  أجاب {game?.answerCount ?? 0} /{" "}
-                  {game?.questionProgress?.totalPlayers ?? participants.length}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {isFinished && (
-            <div className="session-finished">
-              <Trophy size={28} />
-              <div>
-                <h2>الجلسة خلصت</h2>
-                <p className="card-description">
-                  كل النتائج والحضور اتقفلوا. تقدر تفتح التقرير الكامل وتنزّل
-                  Excel.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="button button-primary turquoise"
-                onClick={() => navigate(`/reports/${session.id}`)}
-              >
-                <BarChart3 size={16} /> افتح التقرير
-              </button>
-            </div>
-          )}
-
-          {canControl && (
-            <div className="session-controls">
-              {isLobby && (
-                <button
-                  type="button"
-                  className="button button-primary turquoise"
-                  onClick={live.start}
-                  disabled={busyAction === "start" || !connected}
-                >
-                  <Play size={16} />
-                  {busyAction === "start" ? "بنبدأ..." : "ابدأ الجلسة"}
-                </button>
-              )}
-
-              {isLive && (
-                <button
-                  type="button"
-                  className="button button-primary yellow"
-                  onClick={live.pause}
-                  disabled={busyAction === "pause" || !connected}
-                >
-                  <Pause size={16} /> إيقاف مؤقت
-                </button>
-              )}
-
-              {isPaused && (
-                <button
-                  type="button"
-                  className="button button-primary turquoise"
-                  onClick={live.resume}
-                  disabled={busyAction === "resume" || !connected}
-                >
-                  <Play size={16} /> استكمال
-                </button>
-              )}
-
-              {isLive && session.gameState === "QUESTION" && (
-                <button
-                  type="button"
-                  className="button button-primary white"
-                  onClick={live.reveal}
-                  disabled={busyAction === "reveal" || !connected}
-                >
-                  <Check size={16} /> اكشف الإجابة
-                </button>
-              )}
-
+      <main className="dashboard">
+        <div className="layout">
+          <div className="workspace">
+            <section className="screen card stack-card">
               {!isLobby && !isFinished && (
+                <div className="card-heading-title">
+                  <div>
+                    <span className="card-eyebrow">المرحلة الحالية</span>
+                    <h2>{GAME_STATE_LABELS[session.gameState] || session.gameState}</h2>
+                  </div>
+                </div>
+              )}
+
+              {isLobby && (
                 <>
-                  <button
-                    type="button"
-                    className="button button-primary ghost"
-                    onClick={live.next}
-                    disabled={busyAction === "next" || !connected}
-                  >
-                    <SkipForward size={16} /> المرحلة التالية
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-primary ghost"
-                    onClick={live.skip}
-                    disabled={busyAction === "skip" || !connected}
-                  >
-                    تخطي السؤال
-                  </button>
+                  <div className="card-heading">
+                    <div className="card-heading-title">
+                      <div className="card-icon turquoise">
+                        <Users size={22} />
+                      </div>
+                      <div>
+                        <span className="card-eyebrow">{participants.length} طالب</span>
+                        <h2>غرفة الانتظار</h2>
+                      </div>
+                    </div>
+                    <div className="flex-wrap-gap-8">
+                      {canControl && (
+                        <button className={`button button-primary ${session.joinOpen ? "ghost" : "turquoise"}`} onClick={() => live.setJoinOpen(!session.joinOpen)}>
+                          {session.joinOpen ? (
+                            <>
+                              <Lock size={15} /> اقفل
+                            </>
+                          ) : (
+                            <>
+                              <Unlock size={15} /> افتح
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button className="button button-primary turquoise" disabled={busyAction || participants.length === 0} onClick={live.start}>
+                        <Play size={15} /> {busyAction === "start" ? "بنبدأ..." : "ابدأ الجلسة"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="student-question">
+                    <div className="main-screen">
+                      <div className="state-icon">
+                        <Users size={42} />
+                      </div>
+                      <h2>
+                        مستنيين الطلاب
+                      </h2>
+                      <p>الطلاب يفتحوا لينك الجلسة</p>
+                      <p>أو يدخلوا الكود {session.joinCode} من صفحة الانضمام.</p>
+                      <div className="state-pulse" />
+                    </div>
+                  </div>
                 </>
               )}
+              {isCountdown && (
+                <div className="student-question">
+                  <div className="main-screen">
+                    <span className="countdown-badge">
+                      <Timer size={14} /> العدّ التمهيدي
+                    </span>
+                    <div className="countdown-number">{countdownSec}</div>
+                    <p>
+                      استعدّوا... السؤال جاي
+                    </p>
+                    <div className="state-pulse" />
+                  </div>
+                </div>
+              )}
 
-              {!isFinished && (
-                <>
-                  {confirmFinish ? (
-                    <span className="session-confirm-finish">
-                      <span>متأكد إنك عايز تنهي الجلسة؟</span>
+              {question && !isFinished && (
+                <div className="student-question">
+                  {isPaused && (
+                    <div className="session-status status-paused">
+                      <i /> موقوف مؤقتًا
+                    </div>
+                  )}
+
+                  <div className="question-meta-row">
+                    <span className="mini-label">سؤال</span>
+                    <div className="question-stats">
+                      <span className="stat-chip chip-weight">
+                        <Zap size={14} /> {question.points} <small>نقطة</small>
+                      </span>
+                      <span className="stat-chip">
+                        <Check size={16} /> {game?.answerCount ?? 0} /{" "}{game?.questionProgress?.totalPlayers ?? participants.length} <small>أجابوا</small>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="question-progress" style={{ "--total": totalQuestions }}>
+                    {Array.from({ length: totalQuestions }, (_, i) => (
+                      <span className={"question-progress-step student-step" + (i < currentQuestionIndex ? " is-done" : "") + (i === currentQuestionIndex ? " is-current" : "")} key={i} />
+                    ))}
+                  </div>
+
+                  <div className="question-main-row">
+                    <div className="question-copy">
+                      <h2>
+                        {question.text}
+                      </h2>
+                    </div>
+                    <div className={`timer-ring ${progress <= 0.25 ? "is-danger" : progress <= 0.5 ? "is-warning" : ""}`} role="timer" style={{ "--timer-angle": `${progress * 360}deg` }}>
+                      <div className="timer-ring-inner">
+                        <Clock3 size={15} />
+                        <strong>{timeLeftSec}</strong>
+                        <small>
+                          ث
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="answer-prompt">
+                    <Sparkles size={18} />
+                    <span>الإجابات</span>
+                  </div>
+
+                  <div className="answer-grid">
+                    {question.options.map((option, index) => {
+                      const correct = option.isCorrect === true;
+                      const text = typeof option === "string" ? option : option?.text ?? "";
+                      const colorClass = ` ${ANSWER_COLORS[index % ANSWER_COLORS.length]}`;
+                      return (
+                        <div key={index} className={`answer-option${colorClass}${correct ? " answer-option-correct" : ""}`}>
+                          <span className="answer-option-key">
+                            {correct ? <Check size={19} /> :String.fromCharCode(65 + index)}
+                          </span>
+                          <span className="answer-option-text">{text}</span>
+                          {correct && <Check size={16} />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+  {/*here*/}  {isFinished && (
+                <div className="student-question">
+                  <div className="main-screen">
+                    <div className="state-icon">
+                      <Trophy size={48} />
+                    </div>
+                    <h2>
+                      خلصت الجولة!
+                    </h2>
+                    <p>
+                      كل الأسئلة خلصت. تقدر تفتح التقرير الكامل وتنزّله.
+                    </p>
+                    <div className="state-pulse" />
+                  </div>
+                </div>
+              )}
+
+              {canControl && (
+                <div className="session-controls">
+
+                  {isLive && (
+                    <button
+                      type="button"
+                      className="button button-primary yellow"
+                      onClick={live.pause}
+                      disabled={busyAction === "pause" || !connected}
+                    >
+                      <Pause size={16} /> إيقاف مؤقت
+                    </button>
+                  )}
+
+                  {isPaused && (
+                    <button
+                      type="button"
+                      className="button button-primary turquoise"
+                      onClick={live.resume}
+                      disabled={busyAction === "resume" || !connected}
+                    >
+                      <Play size={16} /> استكمال
+                    </button>
+                  )}
+
+                  {isLive && session.gameState === "QUESTION" && (
+                    <button
+                      type="button"
+                      className="button button-primary white"
+                      onClick={live.reveal}
+                      disabled={busyAction === "reveal" || !connected}
+                    >
+                      <Check size={16} /> اكشف الإجابة
+                    </button>
+                  )}
+
+                  {!isLobby && !isFinished && (
+                    <>
                       <button
                         type="button"
-                        className="button button-primary red"
-                        onClick={async () => {
-                          await live.finish();
-                          setConfirmFinish(false);
-                        }}
-                        disabled={busyAction === "finish" || !connected}
+                        className="button button-primary ghost"
+                        onClick={live.next}
+                        disabled={busyAction === "next" || !connected}
                       >
-                        <Flag size={15} /> أنهِ الجلسة
+                        <SkipForward size={16} /> المرحلة التالية
                       </button>
                       <button
                         type="button"
                         className="button button-primary ghost"
-                        onClick={() => setConfirmFinish(false)}
+                        onClick={live.skip}
+                        disabled={busyAction === "skip" || !connected}
                       >
-                        إلغاء
+                        تخطي السؤال
                       </button>
-                    </span>
-                  ) : (
+                    </>
+                  )}
+                  {!settingsOpen && canControl && !isFinished && (
                     <button
                       type="button"
-                      className="button button-primary red"
-                      onClick={() => setConfirmFinish(true)}
-                      disabled={busyAction === "finish" || !connected}
+                      className="button button-primary ghost"
+                      onClick={openSettings}
+                      disabled={isFinished}
                     >
-                      <Flag size={16} /> إنهاء الجلسة
+                      <Settings2 size={16} /> إعدادات الأوامر والمراحل
                     </button>
                   )}
-                </>
+                  {isFinished && (
+                    <button
+                      type="button"
+                      className="button button-primary turquoise"
+                      onClick={() => navigate(`/reports/${session.id}`)}
+                    >
+                      <BarChart3 size={16} /> افتح التقرير
+                    </button>
+                  )}
+                </div>
               )}
-
-              <button
-                type="button"
-                className="button button-primary ghost"
-                onClick={openSettings}
-                disabled={isFinished}
-              >
-                <Settings2 size={16} /> الإعدادات
-              </button>
-            </div>
-          )}
-        </section>
-
-        <aside className="session-live-side">
-          <section className="card stack-card">
-            <div className="card-heading">
-              <div className="card-heading-title">
-                <div className="card-icon purple">
-                  <Users size={20} />
-                </div>
-                <div>
-                  <span className="card-eyebrow">المشاركين</span>
-                  <h2>{participants.length} طالب</h2>
-                </div>
-              </div>
-            </div>
-
-            {participants.length === 0 && (
-              <div className="empty-questions">
-                <Users size={24} />
-                <strong>لسه محدش دخل</strong>
-                <span>شير الكود {session.joinCode} مع طلابك.</span>
-              </div>
-            )}
-
-            {participants.length > 0 && (
-              <div className="session-participants">
-                {participants.map((participant) => (
-                  <div className="session-participant" key={participant.id}>
-                    <StudentAvatar avatar={participant.avatar} size={40} />
-                    <div className="session-participant-meta">
-                      <strong>{participant.nickname || participant.name}</strong>
-                      <span>
-                        <span
-                          className={`presence-dot${participant.connected ? " is-online" : ""}`}
-                        />
-                        {participant.score || 0} نقطة
-                        {participant.streak > 0 && ` · 🔥 ${participant.streak}`}
-                      </span>
+              
+            </section>
+            
+            {(game?.activeCommand || (game?.commandQueue || []).length > 0) && (
+              <section className="card stack-card">
+                <div className="card-heading">
+                  <div className="card-heading-title">
+                    <div className="card-icon orange">
+                      <Sparkles size={20} />
                     </div>
-                    {canControl && !isFinished && (
-                      <button
-                        type="button"
-                        className="small-icon-button red-icon"
-                        title="استبعاد الطالب"
-                        onClick={() => handleKick(participant)}
-                        disabled={busyAction === "kick" || !connected}
-                      >
-                        <UserX size={14} />
-                      </button>
-                    )}
+                    <div>
+                      <span className="card-eyebrow">الأوامر</span>
+                      <h2>دور الأوامر</h2>
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="card stack-card">
-            <div className="card-heading">
-              <div className="card-heading-title">
-                <div className="card-icon yellow">
-                  <Trophy size={20} />
                 </div>
-                <div>
-                  <span className="card-eyebrow">المتصدرين</span>
-                  <h2>الترتيب</h2>
-                </div>
-              </div>
-            </div>
 
-            {leaderboard.length === 0 && (
-              <p className="card-description">الترتيب هيظهر بعد أول إجابات.</p>
-            )}
-
-            {leaderboard.length > 0 && (
-              <div className="session-leaderboard">
-                {leaderboard.slice(0, 10).map((entry) => (
-                  <div
-                    className={`session-lb-row${entry.rank === 1 ? " is-first" : ""}`}
-                    key={entry.participantId || `${entry.rank}-${entry.nickname}`}
-                  >
-                    <span className="session-lb-rank">{entry.rank}</span>
-                    <StudentAvatar avatar={entry.avatar} size={30} />
-                    <span className="session-lb-name">
-                      {entry.nickname || entry.name}
+                {game?.activeCommand && (
+                  <div className="session-command-box is-active">
+                    <span className="session-command-chip">
+                      {COMMAND_LABELS[String(game.activeCommand.type || "").toLowerCase()] ||
+                        game.activeCommand.type}
                     </span>
-                    <strong>{entry.score}</strong>
+                    <span>
+                      {game.activeCommand.status === "AWAITING_TARGET"
+                        ? "بيختار هدف..."
+                        : "شغّال"}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                )}
 
-          {(game?.activeCommand || (game?.commandQueue || []).length > 0) && (
-            <section className="card stack-card">
+                {(game?.commandQueue || []).length > 0 && (
+                  <div className="session-command-queue">
+                    {game.commandQueue.map((command) => (
+                      <div className="session-command-box" key={command.id}>
+                        <span className="session-command-chip">
+                          {COMMAND_LABELS[String(command.type || "").toLowerCase()] ||
+                            command.type}
+                        </span>
+                        <span className="text-muted">في الانتظار</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {settingsOpen && canControl && (
+              <section className="card stack-card session-settings">
+                <div className="card-heading">
+                  <div className="card-heading-title">
+                    <div className="card-icon turquoise">
+                      <Settings2 size={20} />
+                    </div>
+                    <div>
+                      <span className="card-eyebrow">إعدادات الجلسة</span>
+                      <h2>الأوامر والمراحل</h2>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="modal-close-button"
+                    onClick={() => setSettingsOpen(false)}
+                    aria-label="إغلاق الإعدادات"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="session-setting-group">
+                  <strong>الأوامر</strong>
+                  {COMMAND_KEYS.map((key) => (
+                    <label className="session-setting-row" key={key}>
+                      <span>{COMMAND_LABELS[key]}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(commandDraft?.[key])}
+                        onChange={(event) =>
+                          setCommandDraft((prev) => ({
+                            ...prev,
+                            [key]: event.target.checked,
+                          }))
+                        }
+                      />
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    className="button button-primary white"
+                    onClick={saveCommands}
+                    disabled={busyAction === "commandSettings"}
+                  >
+                    حفظ الأوامر
+                  </button>
+                </div>
+
+                <div className="session-setting-group">
+                  <strong>مدد المراحل (بالثواني)</strong>
+                  {PHASE_DURATION_FIELDS.map((field) => (
+                    <div className="session-setting-row" key={field.key}>
+                      <span>{field.label}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="600"
+                        value={phaseDraft?.[field.key] ?? 0}
+                        onChange={(event) =>
+                          setPhaseDraft((prev) => ({
+                            ...prev,
+                            [field.key]: event.target.value,
+                          }))
+                        }
+                        aria-label={field.label}
+                      />
+                    </div>
+                  ))}
+
+                  <strong>ظهور المراحل</strong>
+                  {PHASE_DURATION_FIELDS.map((field) => (
+                    <label className="session-setting-row" key={field.visibility}>
+                      <span>{field.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(phaseDraft?.[field.visibility])}
+                        onChange={(event) =>
+                          setPhaseDraft((prev) => ({
+                            ...prev,
+                            [field.visibility]: event.target.checked,
+                          }))
+                        }
+                      />
+                    </label>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="button button-primary white"
+                    onClick={savePhases}
+                    disabled={busyAction === "phaseSettings"}
+                  >
+                    حفظ المراحل
+                  </button>
+                </div>
+
+                {settingsError && <p className="error-alert">{settingsError}</p>}
+              </section>
+            )}
+            
+          </div>
+
+          <aside className="sidebar">
+            <section className="card stack-card sidebar-card">
               <div className="card-heading">
                 <div className="card-heading-title">
-                  <div className="card-icon orange">
-                    <Sparkles size={20} />
+                  <div className="card-icon purple">
+                    <Users size={20} />
                   </div>
                   <div>
-                    <span className="card-eyebrow">الأوامر</span>
-                    <h2>دور الأوامر</h2>
+                    <span className="card-eyebrow">المشاركين</span>
+                    <h2>{participants.length} طالب</h2>
                   </div>
                 </div>
               </div>
 
-              {game?.activeCommand && (
-                <div className="session-command-box is-active">
-                  <span className="session-command-chip">
-                    {COMMAND_LABELS[String(game.activeCommand.type || "").toLowerCase()] ||
-                      game.activeCommand.type}
-                  </span>
-                  <span>
-                    {game.activeCommand.status === "AWAITING_TARGET"
-                      ? "بيختار هدف..."
-                      : "شغّال"}
-                  </span>
+              {participants.length === 0 && (
+                <div className="empty-questions">
+                  <Users size={24} />
+                  <strong>لسه محدش دخل</strong>
+                  <span>شير الكود {session.joinCode} مع طلابك.</span>
                 </div>
               )}
 
-              {(game?.commandQueue || []).length > 0 && (
-                <div className="session-command-queue">
-                  {game.commandQueue.map((command) => (
-                    <div className="session-command-box" key={command.id}>
-                      <span className="session-command-chip">
-                        {COMMAND_LABELS[String(command.type || "").toLowerCase()] ||
-                          command.type}
-                      </span>
-                      <span className="text-muted">في الانتظار</span>
+              {participants.length > 0 && (
+                <div className="session-participants">
+                  {participants.map((participant) => (
+                    <div className="session-participant" key={participant.id}>
+                      <StudentAvatar avatar={participant.avatar} size={40} />
+                      <div className="session-participant-meta">
+                        <strong>{participant.nickname || participant.name}</strong>
+                        <span>
+                          <span
+                            className={`presence-dot${participant.connected ? " is-online" : ""}`}
+                          />
+                          {participant.score || 0} نقطة
+                          {participant.streak > 0 && ` · 🔥 ${participant.streak}`}
+                        </span>
+                      </div>
+                      {canControl && !isFinished && (
+                        <button
+                          type="button"
+                          className="small-icon-button red-icon"
+                          title="استبعاد الطالب"
+                          onClick={() => handleKick(participant)}
+                          disabled={busyAction === "kick" || !connected}
+                        >
+                          <UserX size={14} />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
             </section>
-          )}
 
-          {settingsOpen && canControl && (
-            <section className="card stack-card session-settings">
+            <section className="card stack-card sidebar-card">
               <div className="card-heading">
                 <div className="card-heading-title">
-                  <div className="card-icon turquoise">
-                    <Settings2 size={20} />
+                  <div className="card-icon yellow">
+                    <Trophy size={20} />
                   </div>
                   <div>
-                    <span className="card-eyebrow">إعدادات الجلسة</span>
-                    <h2>الأوامر والمراحل</h2>
+                    <span className="card-eyebrow">المتصدرين</span>
+                    <h2>الترتيب</h2>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="modal-close-button"
-                  onClick={() => setSettingsOpen(false)}
-                  aria-label="إغلاق الإعدادات"
-                >
-                  ×
-                </button>
               </div>
 
-              <div className="session-setting-group">
-                <strong>الأوامر</strong>
-                {COMMAND_KEYS.map((key) => (
-                  <label className="session-setting-row" key={key}>
-                    <span>{COMMAND_LABELS[key]}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(commandDraft?.[key])}
-                      onChange={(event) =>
-                        setCommandDraft((prev) => ({
-                          ...prev,
-                          [key]: event.target.checked,
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  className="button button-primary white"
-                  onClick={saveCommands}
-                  disabled={busyAction === "commandSettings"}
-                >
-                  حفظ الأوامر
-                </button>
-              </div>
+              {leaderboard.length === 0 && (
+                <p className="card-description">الترتيب هيظهر بعد أول إجابات.</p>
+              )}
 
-              <div className="session-setting-group">
-                <strong>مدد المراحل (بالثواني)</strong>
-                {PHASE_DURATION_FIELDS.map((field) => (
-                  <div className="session-setting-row" key={field.key}>
-                    <span>{field.label}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="600"
-                      value={phaseDraft?.[field.key] ?? 0}
-                      onChange={(event) =>
-                        setPhaseDraft((prev) => ({
-                          ...prev,
-                          [field.key]: event.target.value,
-                        }))
-                      }
-                      aria-label={field.label}
-                    />
-                  </div>
-                ))}
-
-                <strong>ظهور المراحل</strong>
-                {PHASE_DURATION_FIELDS.map((field) => (
-                  <label className="session-setting-row" key={field.visibility}>
-                    <span>{field.label}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(phaseDraft?.[field.visibility])}
-                      onChange={(event) =>
-                        setPhaseDraft((prev) => ({
-                          ...prev,
-                          [field.visibility]: event.target.checked,
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-
-                <button
-                  type="button"
-                  className="button button-primary white"
-                  onClick={savePhases}
-                  disabled={busyAction === "phaseSettings"}
-                >
-                  حفظ المراحل
-                </button>
-              </div>
-
-              {settingsError && <p className="error-alert">{settingsError}</p>}
+              {leaderboard.length > 0 && (
+                <div className="session-leaderboard">
+                  {leaderboard.slice(0, 10).map((entry) => (
+                    <div
+                      className={`session-lb-row${entry.rank === 1 ? " is-first" : ""}`}
+                      key={entry.participantId || `${entry.rank}-${entry.nickname}`}
+                    >
+                      <span className="session-lb-rank">{entry.rank}</span>
+                      <StudentAvatar avatar={entry.avatar} size={30} />
+                      <span className="session-lb-name">
+                        {entry.nickname || entry.name}
+                      </span>
+                      <strong>{entry.score}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
-          )}
-
-          {!settingsOpen && canControl && !isFinished && (
-            <button
-              type="button"
-              className="button button-primary ghost"
-              onClick={openSettings}
-            >
-              <Settings2 size={16} /> إعدادات الأوامر والمراحل
-            </button>
-          )}
-        </aside>
+          </aside>
+        </div>
+          
       </main>
     </div>
   );

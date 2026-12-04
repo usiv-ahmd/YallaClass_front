@@ -5,9 +5,10 @@
 //   section: { name (1..100), description (<=500) }
 //   student: { name (1..80), nickname (<=50), section (required), avatar? }
 //   import:  { section, students: [{ name, nickname?, avatar? }] } (max 500)
-//   avatar:  preset in AVATAR_PRESET_IDS, color in AVATAR_COLOR_IDS
+//   avatar:  preset in AVATAR_PRESET_IDS, color is any valid hex string
 
 export const AVATAR_PRESETS = [
+  { id: "SHOUSHA", label: "شوشة", emoji: "🧑" },
   { id: "FOX", label: "ثعلب", emoji: "🦊" },
   { id: "PANDA", label: "باندا", emoji: "🐼" },
   { id: "LION", label: "أسد", emoji: "🦁" },
@@ -243,8 +244,10 @@ export function buildAvatarPayload({ preset, color } = {}) {
   }
 
   if (color !== undefined) {
-    if (!AVATAR_COLOR_IDS.includes(color)) {
-      throw validationError("لون الأفاتار غير صالح.");
+    const isValidHexColor = /^#[0-9A-F]{6}$/i.test(color);
+    
+    if (!isValidHexColor) {
+      throw validationError("لون الأفاتار غير صالح. لازم يكون 6 أرقام Hex.");
     }
     avatar.color = color;
   }

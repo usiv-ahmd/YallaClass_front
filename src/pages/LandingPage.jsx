@@ -5,7 +5,7 @@ import {
   BrainCircuit, Swords, Trophy, Rocket, Gift,
   PlayCircle, BarChart3, ShieldCheck
 } from "lucide-react";
-import ShoushaCharacter from "../components/student/ShoushaCharacter.jsx";
+import AvatarCharacter from "../components/student/AvatarCharacter.jsx";
 import "../styles/landing.css";
 
 export default function LandingPage() {

@@ -89,7 +89,6 @@
 .screen {
   border: var(--ds-bw-container) solid var(--ds-ink);
   border-radius: var(--ds-r-lg);
-  box-shadow: var(--ds-shadow-card);
 }
 
 .student-question { border-radius: var(--ds-r-lg); }

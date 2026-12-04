@@ -5,6 +5,7 @@ import { ArrowRight, Check, Clock3, FileQuestion, Pencil, Settings2, X } from "l
 import { useQuiz } from "../store/quiz.store.jsx";
 import { useQuestionsForm } from "../hooks/useQuestionsForm.js";
 import QuestionsPanel from "../components/instructor/QuestionsPanel.jsx";
+import UploadPanel from "../components/instructor/UploadPanel.jsx";
 import QuestionFormWindow from "../components/modals/QuestionFormWindow.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import {
@@ -142,6 +143,7 @@ function QuizEditorPage() {
 
             <div className="questions">
               <QuestionsPanel description="أضف أو عدّل الأسئلة. كل سؤال بينحفظ فورًا." question={question} />
+              <UploadPanel />
             </div>
           </div>
         </div>

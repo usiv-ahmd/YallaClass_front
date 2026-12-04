@@ -177,14 +177,17 @@ body {
   ========================================= */
 
 .screen {
+  display: flex;
+  flex-direction: column;
   position: relative;
   border: 3px solid var(--C-yalla-border-strong-60);
-  border-radius: 28px;
-  box-shadow: var(--yalla-shadow);
+  border-radius: 24px;
   overflow: hidden;
   background: linear-gradient(160deg,var(--C-yalla-danger-soft),var(--C-yalla-bg));
-  padding: 20px 16px;
+  padding: 18px 20px;
   max-width: 1000px;
+  background: var(--C-yalla-surface);
+  height: fit-content;
 }
 .screen::before {
   content: "";
@@ -776,7 +779,6 @@ button {
 .layout {
   display: flex;
   gap: clamp(16px, 2.4vw, 28px);
-  align-items: center;
   justify-content: center;
   margin: auto;
   width: 100%;
@@ -784,7 +786,6 @@ button {
 .workspace {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-direction: column;
   flex: 1 1 auto;
   gap: clamp(14px, 2vw, 20px);

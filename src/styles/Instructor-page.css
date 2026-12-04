@@ -60,6 +60,7 @@
   border-radius: 12px;
   padding: 4px 14px;
   text-align: center;
+  cursor: pointer;
 }
 .session-code small {
   color: var(--C-yalla-bg);

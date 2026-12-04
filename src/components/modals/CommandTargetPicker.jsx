@@ -1,6 +1,6 @@
 // src/components/modals/CommandTargetPicker.jsx
 import { X } from "lucide-react";
-import ShoushaCharacter from "../student/ShoushaCharacter.jsx";
+import ShoushaCharacter from "../student/AvatarCharacter.jsx";
 import "../../styles/command-target.css";
 
 export default function CommandTargetPicker({ command, label, emoji, players, selfId, onConfirm, onClose, isPending }) {
